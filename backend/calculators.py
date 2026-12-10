@@ -430,6 +430,14 @@ def calculate_water_schedule(
         "Chilli": 5,
         "Maize": 8,
         "Banana": 3,
+        "Sugarcane": 8,
+        "Groundnut": 9,
+        "Soybean": 10,
+        "Mustard": 18,
+        "Chickpea (Chana)": 20,
+        "Tur (Pigeon Pea)": 18,
+        "Turmeric": 6,
+        "Ragi (Finger Millet)": 12,
     }.get(crop_name, 6)
 
     # Soil adjustment

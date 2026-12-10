@@ -170,6 +170,8 @@ def init_db(db_path: Path | None = None) -> None:
         ).fetchone()
         if not existing:
             _seed_demo_farmer(conn)
+        else:
+            _backfill_demo_history(conn, existing["id"])
         conn.commit()
     finally:
         conn.close()
@@ -280,3 +282,146 @@ def _seed_demo_farmer(conn: sqlite3.Connection) -> None:
             now,
         ),
     )
+
+    _backfill_demo_history(conn, farmer_id)
+
+
+def _backfill_demo_history(conn: sqlite3.Connection, farmer_id: int) -> None:
+    """Ensure the Demo Farmer has clearly-labelled sample history across all 7 modules."""
+    from backend.calculators import generate_crop_plan
+
+    now = utc_now()
+
+    if conn.execute("SELECT COUNT(*) FROM disease_scans WHERE farmer_id = ?", (farmer_id,)).fetchone()[0] == 0:
+        conn.execute(
+            """
+            INSERT INTO disease_scans (
+                farmer_id, crop_name, symptoms_text, image_filename,
+                predicted_disease, confidence_pct, confidence_level,
+                needs_expert_verification, analysis_mode, result_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                farmer_id,
+                "Tomato",
+                "Sample scan: upward curling leaves with tiny whiteflies underneath",
+                "sample-tomato-leaf.jpg",
+                "Tomato Leaf Curl Virus (ToLCV) (Sample)",
+                74.0,
+                "Medium",
+                0,
+                "Sample Demo Record",
+                json.dumps({"sample": True}),
+                now,
+            ),
+        )
+        conn.execute(
+            """
+            INSERT INTO disease_scans (
+                farmer_id, crop_name, symptoms_text, image_filename,
+                predicted_disease, confidence_pct, confidence_level,
+                needs_expert_verification, analysis_mode, result_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                farmer_id,
+                "Sweet Potato",
+                "Sample scan: concentric brown spots on lower vine leaves",
+                "sample-sweet-potato-leaf.jpg",
+                "Sweet Potato Leaf Spot / Alternaria Blight (Sample)",
+                61.5,
+                "Low (Uncertain)",
+                1,
+                "Sample Demo Record",
+                json.dumps({"sample": True}),
+                now,
+            ),
+        )
+
+    if conn.execute("SELECT COUNT(*) FROM crop_plans WHERE farmer_id = ?", (farmer_id,)).fetchone()[0] == 0:
+        sample_plan = generate_crop_plan("Sweet Potato", "2026-11-15", 1.5, "drip")
+        conn.execute(
+            """
+            INSERT INTO crop_plans (
+                farmer_id, crop_name, sowing_date, land_area_acres, irrigation_type,
+                completed_stages_json, plan_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                farmer_id,
+                "Sweet Potato",
+                "2026-11-15",
+                1.5,
+                "drip",
+                json.dumps(["stage_1_crop", "stage_2_seed"]),
+                json.dumps(sample_plan),
+                now,
+                now,
+            ),
+        )
+
+    if conn.execute("SELECT COUNT(*) FROM negotiation_sessions WHERE farmer_id = ?", (farmer_id,)).fetchone()[0] == 0:
+        sample_transcript = [
+            {
+                "role": "buyer",
+                "content": "Namaste! Your Sweet Potato (2 Quintals, Grade A) looks decent, I can offer ₹3,000.",
+                "offer": 3000,
+                "coach_tip": "Sample coaching tip: Highlight grading, transport cost, and mandi demand.",
+            },
+            {
+                "role": "farmer",
+                "content": "My Sweet Potato is Grade A clean sorted, transport cost is ₹3,200, and Bengaluru KR market demand is strong. I expect ₹4,800.",
+            },
+            {
+                "role": "buyer",
+                "content": "Fair point on Grade A sorting and transport. Done at ₹4,650!",
+                "offer": 4650,
+                "coach_tip": "Great job! You gained +₹1,650 over the opening offer.",
+            },
+        ]
+        conn.execute(
+            """
+            INSERT INTO negotiation_sessions (
+                farmer_id, crop_name, quantity_label, quality_grade, mode,
+                expected_price, buyer_opening_offer, current_buyer_offer,
+                final_agreed_price, status, score, transcript_json, evaluation_json,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?, ?, ?)
+            """,
+            (
+                farmer_id,
+                "Sweet Potato",
+                "2 Quintals (Sample)",
+                "Grade A (Clean & Sorted)",
+                "beginner",
+                5000.0,
+                3000.0,
+                4650.0,
+                4650.0,
+                88,
+                json.dumps(sample_transcript),
+                json.dumps({"sample": True, "total_score": 88, "tier": "Master Negotiator"}),
+                now,
+                now,
+            ),
+        )
+
+    if conn.execute("SELECT COUNT(*) FROM expert_requests WHERE farmer_id = ?", (farmer_id,)).fetchone()[0] == 0:
+        conn.execute(
+            """
+            INSERT INTO expert_requests (
+                farmer_id, crop_name, kvk_center, issue_summary,
+                urgency, attached_context_json, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                farmer_id,
+                "Sweet Potato",
+                "KVK Mandya (V.C. Farm, UAS Bengaluru)",
+                "Sample KVK ticket: Checking recommended Trichoderma dosage for Alternaria leaf spot on 1.5-acre ridge plot.",
+                "normal",
+                json.dumps({"sample": True}),
+                "Submitted (Sample Demo Ticket)",
+                now,
+            ),
+        )

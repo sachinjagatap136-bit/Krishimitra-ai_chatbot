@@ -10,6 +10,15 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from backend.agri_knowledge import (
+    CROP_PLAN_PROFILES,
+    DISEASE_LIBRARY,
+    FERTILIZER_GUIDE,
+    GENERIC_CROP_DISEASES,
+    KVK_DIRECTORY,
+    MSP_AND_BENCHMARK_REFERENCE,
+    SUPPORTED_CROPS,
+)
 from backend.ai_engine import (
     analyze_crop_disease,
     evaluate_bargaining_session,
@@ -106,6 +115,16 @@ class TestKrishiMitraCore(unittest.TestCase):
         transcript.append({"role": "farmer", "content": "Grade A fresh sorted transport cost mandi rate ₹4800"})
         ev = evaluate_bargaining_session(session_state, transcript)
         self.assertGreaterEqual(ev["total_score"], 75)
+
+    def test_complete_dataset_coverage_for_all_crops(self) -> None:
+        self.assertGreaterEqual(len(SUPPORTED_CROPS), 18)
+        self.assertGreaterEqual(len(KVK_DIRECTORY), 20)
+        for crop in SUPPORTED_CROPS:
+            self.assertIn(crop, FERTILIZER_GUIDE, f"Missing fertilizer guide for {crop}")
+            self.assertIn(crop, CROP_PLAN_PROFILES, f"Missing crop plan for {crop}")
+            self.assertIn(crop, MSP_AND_BENCHMARK_REFERENCE, f"Missing mandi reference for {crop}")
+            has_disease = crop in DISEASE_LIBRARY or crop in GENERIC_CROP_DISEASES
+            self.assertTrue(has_disease, f"Missing disease profile for {crop}")
 
 
 class TestKrishiMitraHTTP(unittest.TestCase):
@@ -232,10 +251,15 @@ class TestKrishiMitraHTTP(unittest.TestCase):
         self.assertEqual(len(prof["history"]["crop_plans"]), 1)
         self.assertEqual(len(prof["history"]["expert_requests"]), 1)
 
-        # 7. Demo login, soil, fertilizer, profit, water, disease, bargaining & weather endpoints
+        # 7. Demo login, complete demo history, soil, fertilizer, profit, water, disease, bargaining & weather endpoints
         demo_status, demo_res = self._req("POST", "/api/auth/login", {"demo": True})
         self.assertEqual(demo_status, 200)
         demo_token = demo_res["token"]
+
+        demo_prof_status, demo_prof = self._req("GET", "/api/profile", token=demo_token)
+        self.assertEqual(demo_prof_status, 200)
+        for key in ("conversations", "disease_scans", "soil_tests", "crop_plans", "profit_records", "negotiations", "expert_requests"):
+            self.assertGreaterEqual(len(demo_prof["history"][key]), 1, f"Missing seeded demo history for {key}")
 
         s_status, soil_res = self._req("POST", "/api/soil/analyze", {"ph": 7.9, "ec_dsm": 3.2}, token=demo_token)
         self.assertEqual(s_status, 200)

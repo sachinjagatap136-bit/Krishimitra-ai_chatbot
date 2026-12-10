@@ -24,6 +24,14 @@ CROP_API_SYNONYMS = {
     "Maize": "Maize",
     "Chilli": "Chilli Red",
     "Banana": "Banana",
+    "Sugarcane": "Sugarcane",
+    "Groundnut": "Groundnut",
+    "Soybean": "Soyabean",
+    "Mustard": "Mustard",
+    "Chickpea (Chana)": "Bengal Gram(Gram)(Whole)",
+    "Tur (Pigeon Pea)": "Arhar (Tur/Red Gram)(Whole)",
+    "Turmeric": "Turmeric",
+    "Ragi (Finger Millet)": "Ragi (Finger Millet)",
 }
 
 
